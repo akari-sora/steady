@@ -6,7 +6,13 @@
 
 **Releases and downloads:** <https://gitlab.com/aa22396584/steady/-/releases> · **Canonical repository and issues:** <https://gitlab.com/aa22396584/steady> (the GitHub repository is a read-only mirror).
 
+**English** · [繁體中文](README.zh-TW.md)
+
+**Documentation:** [Troubleshooting](docs/TROUBLESHOOTING.md) · [Wire protocol](docs/PROTOCOL.md) · [Development](docs/DEVELOPMENT.md) · [Security and privacy](SECURITY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+
 Steady renders subtle, click-through peripheral motion cues along the left and right edges of your primary display (similar to Apple Vehicle Motion Cues / Android Motion Assist), driven either by built-in driving simulations or real-time accelerometer & gyroscope data streamed from your Android phone over LAN Wi-Fi or Tailscale.
+
+> Steady is a comfort aid, not a medical device. How much peripheral motion cues help differs from person to person, and nothing here is medical advice. It is meant for passengers; do not use it while driving.
 
 > **繁體中文簡介**：Steady 是支援 Linux、macOS 與 Windows 的防暈車／防暈眩視覺輔助工具。透過左右螢幕邊緣的滑鼠穿透式動態圓點，搭配超輕量（約 50 KB）的 Android 原生背景傳感器 APK（可縮小、切 App、關螢幕省電運行），將車輛的加減速與轉彎慣性同步呈現於餘光中，減少視覺與內耳前庭的訊號衝突。
 
@@ -73,9 +79,9 @@ Steady renders subtle, click-through peripheral motion cues along the left and r
 
 Build with GCC, make and Qt 6:
 
-Dependencies:
+Dependencies (`qt6-tools` provides `lrelease`, which the build uses to compile the English translation):
 ```bash
-sudo pacman -S --needed gcc make qt6-base qt6-declarative qt6-wayland layer-shell-qt openssl
+sudo pacman -S --needed gcc make qt6-base qt6-declarative qt6-tools qt6-wayland layer-shell-qt openssl
 ```
 
 Build & launch:
@@ -96,12 +102,27 @@ Install as an Arch Linux package (adds app launcher entry & icon):
 
 For a Linux X11-only build without LayerShellQt, run `./bin/build CONFIG+=no_layershell`. Use the default build for Wayland edge placement.
 
+#### Debian and Ubuntu
+
+Steady needs Qt 6.10 or later, which Ubuntu 26.04 ships. On releases with an older Qt, install a newer Qt kit and put its `qmake6` first on `PATH`.
+
+```bash
+sudo apt install g++ make qt6-base-dev qt6-declarative-dev qt6-l10n-tools qt6-wayland \
+  liblayershellqtinterface-dev qml6-module-qtquick qml6-module-qtquick-controls \
+  qml6-module-qtquick-layouts qml6-module-qtquick-window qml6-module-qtquick-templates \
+  qml6-module-qtqml-workerscript openssl
+./bin/build
+./build/steady
+```
+
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) covers the test suite and the other platforms in more detail.
+
 #### macOS
 
 Install Xcode or Apple Command Line Tools and put Qt 6's `qmake6` or `qmake` on `PATH`. Homebrew provides the required modules.
 
 ```bash
-brew install qtbase qtdeclarative
+brew install qtbase qtdeclarative qttools
 ./bin/build
 ./build/steady
 ./bin/test
@@ -187,8 +208,8 @@ export STEADY_KS_PASS="your-strong-password"
 
 ### 3. Pair Your Phone
 1. Launch `steady`. Select **手機 IMU 串流** (Phone IMU) if a simulation is active.
-2. Scan the QR code from your phone (accept the local self-signed certificate once) and tap **Download Android APK**, or sideload `build/steady-sender.apk` via LocalSend / `adb install`.
-3. Open **Steady Sender** on your phone, tap **自動搜尋同區網電腦** (or enter your Tailscale IP), and tap **開始背景串流**. You can now minimize the app or turn off the screen.
+2. Scan the QR code from your phone (accept the local self-signed certificate once) and tap **下載 Android 背景版 APK** (Download Android Background APK), or sideload `build/steady-sender.apk` via LocalSend / `adb install`.
+3. Open **Steady Sender** on your phone, tap **自動搜尋同區網 Omarchy** (Auto-Discover; or enter your Tailscale IP), and tap **開始背景串流**. You can now minimize the app or turn off the screen.
 
 > **Firewall note**: by default the phone reaches the desktop on UDP `8766` (motion data and discovery). The optional QR pairing page uses TCP `8765`. If the phone shows **desktop not reachable** while Steady is running, its probes are getting no reply, and the desktop's firewall is the usual cause. The phone pauses motion data after about 30 seconds without a reply, keeps probing, and stops its background service after five minutes.
 >
@@ -212,7 +233,7 @@ export STEADY_KS_PASS="your-strong-password"
 
 ## Wire Protocol (UDP `:8766`)
 
-Steady accepts third-party IMU apps (such as HyperIMU and Sensor Logger) as well as its own Android APK:
+Steady accepts third-party IMU apps (such as HyperIMU and Sensor Logger) as well as its own Android APK. This is a summary; [docs/PROTOCOL.md](docs/PROTOCOL.md) has every field, limit and endpoint, with examples you can run without a phone.
 
 - **Direct JSON**: `{"ax":0.12,"ay":-0.45,"az":0.01,"gz":-0.08,"grav":false,"src":"Steady Android"}`
 - **Stationary keepalive**: adds `"idle":true` to the same JSON keys and real readings. The receiver keeps the connection alive and settles the motion cue without updating the gravity estimate.
@@ -222,6 +243,12 @@ Steady accepts third-party IMU apps (such as HyperIMU and Sensor Logger) as well
 - **Sensor Logger JSON**: `{"payload":[{"name":"linearAcceleration","values":{"x":...,"y":...,"z":...}}]}`
 
 Sources that send acceleration including gravity (`grav:true`) use a deliberately slow gravity estimate so sustained braking and cornering remain visible. After the phone is rotated or remounted, cues can be wrong for roughly a minute unless you calibrate again. This affects HyperIMU CSV, Sensor Logger accelerometer data, direct JSON that omits `grav` (the default is `true`), and the browser sender when linear acceleration is unavailable. Sources that send linear acceleration with `grav:false`, including Steady Sender on supported phones, are not affected.
+
+---
+
+## Privacy
+
+The phone sends acceleration and rotation readings to the desktop address you choose, and nothing else: no location, no identifiers, no analytics. The desktop keeps no motion data and makes no outbound connections of its own. Details, and what the source lock does and does not protect, are in [SECURITY.md](SECURITY.md).
 
 ---
 
