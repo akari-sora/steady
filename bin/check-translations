@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Reports UI strings that are missing from translations/steady_en.ts or still marked
+# unfinished there. It changes nothing in the repository: lupdate rewrites the catalogue
+# it is given, so it gets a temporary copy.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+catalogue=translations/steady_en.ts
+
+lupdate="${LUPDATE:-}"
+if [[ -z "$lupdate" ]]; then
+    qmake="$(command -v qmake6 || command -v qmake || true)"
+    if [[ -n "$qmake" ]]; then
+        qt_bins="$("$qmake" -query QT_INSTALL_BINS)"
+        [[ -x "$qt_bins/lupdate" ]] && lupdate="$qt_bins/lupdate"
+    fi
+fi
+if [[ -z "$lupdate" ]]; then
+    lupdate="$(command -v lupdate6 || command -v lupdate || true)"
+fi
+if [[ -z "$lupdate" ]] || ! command -v "$lupdate" >/dev/null 2>&1; then
+    echo "check-translations: lupdate not found (it ships with the Qt tools that provide lrelease); set LUPDATE to its path" >&2
+    exit 3
+fi
+
+work_dir="$(mktemp -d)"
+trap '[[ -n "$work_dir" ]] && rm -rf -- "$work_dir"' EXIT
+cp "$catalogue" "$work_dir/steady_en.ts"
+
+summary="$("$lupdate" src -extensions cpp,h,mm,qml -no-obsolete -ts "$work_dir/steady_en.ts" 2>&1)"
+found_line="$(printf '%s\n' "$summary" | grep -E 'Found [0-9]+ source text' || true)"
+if [[ -z "$found_line" ]]; then
+    printf '%s\n' "$summary" >&2
+    echo "check-translations: could not read lupdate's summary" >&2
+    exit 3
+fi
+new_count="$(printf '%s\n' "$found_line" | sed -E 's/.*\(([0-9]+) new.*/\1/')"
+unfinished_count="$(grep -c 'type="unfinished"' "$catalogue" || true)"
+
+echo "${found_line#"${found_line%%[![:space:]]*}"}"
+if [[ "$new_count" != 0 || "$unfinished_count" != 0 ]]; then
+    echo "check-translations: $new_count source string(s) missing from $catalogue, $unfinished_count entry(ies) marked unfinished:" >&2
+    # After the merge, the temporary copy marks both kinds as unfinished.
+    grep -B2 'type="unfinished"' "$work_dir/steady_en.ts" | grep '<source>' \
+        | sed -E 's/^[[:space:]]*<source>(.*)<\/source>.*/  \1/' >&2 || true
+    exit 1
+fi
+echo "check-translations: $catalogue covers every source string"
