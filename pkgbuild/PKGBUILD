@@ -3,10 +3,10 @@ pkgver=$(cat "$(dirname "${BASH_SOURCE[0]}")/../version.txt")
 pkgrel=1
 pkgdesc='Motion-sickness relief peripheral cues overlay with Android IMU streaming'
 arch=('x86_64' 'aarch64')
-url='https://github.com/akari-sora/steady'
+url='https://gitlab.com/aa22396584/steady'
 license=('AGPL-3.0-or-later' 'MIT')
 depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'layer-shell-qt' 'openssl')
-makedepends=('gcc' 'make')
+makedepends=('gcc' 'make' 'qt6-tools')
 
 build() {
   cd "$startdir/.."
