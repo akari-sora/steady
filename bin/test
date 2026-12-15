@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Without XDG_RUNTIME_DIR (containers, cron, sudo, some CI runners) Qt prints a warning on
+# stderr, and the CLI tests compare stderr exactly. Give this run a private one.
+if [[ "$(uname -s)" != Darwin && -z "${XDG_RUNTIME_DIR:-}" ]]; then
+    steady_runtime_dir="$(mktemp -d)"
+    chmod 700 "$steady_runtime_dir"
+    export XDG_RUNTIME_DIR="$steady_runtime_dir"
+    trap '[[ -n "$steady_runtime_dir" ]] && rm -rf -- "$steady_runtime_dir"' EXIT
+fi
 qmake="$(command -v qmake6 || command -v qmake)"
 jobs="$(getconf _NPROCESSORS_ONLN 2>/dev/null || printf 1)"
 mkdir -p build/test

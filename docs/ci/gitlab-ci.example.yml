@@ -1,0 +1,51 @@
+# Example GitLab CI configuration for Steady. It is NOT active: GitLab only reads
+# `.gitlab-ci.yml` at the repository root. To try it, copy this file there.
+#
+# What has and has not been checked:
+# - The `desktop` job's package list and commands were run by hand in a fresh
+#   Ubuntu 26.04 root (Qt 6.10.2, GCC 15): the build finished without warnings.
+# - The `android-logic` commands were run with OpenJDK 21.
+# - The file as a whole has never run on a GitLab runner. Expect to adjust it.
+# - Two APK download tests ("streams bounded chunks", "graceful shutdown drains
+#   queued bytes for a slow peer") depend on kernel TCP behaviour and timed out
+#   in one sandboxed machine. If they fail on your runner while everything else
+#   passes, see docs/DEVELOPMENT.md, "Known test environment effects".
+# - Windows and macOS are not covered. They need runners of their own.
+
+stages:
+  - check
+  - test
+
+shell-scripts:
+  stage: check
+  image: ubuntu:26.04
+  before_script:
+    - apt-get update
+    - apt-get install -y --no-install-recommends shellcheck
+  script:
+    - bash -n bin/build bin/test bin/package bin/install bin/check-translations android/*.sh
+    - shellcheck bin/build bin/test bin/package bin/install bin/check-translations android/*.sh
+
+desktop:
+  stage: test
+  image: ubuntu:26.04
+  variables:
+    DEBIAN_FRONTEND: noninteractive
+  before_script:
+    - apt-get update
+    - >
+      apt-get install -y g++ make qt6-base-dev qt6-declarative-dev qt6-l10n-tools
+      qt6-wayland liblayershellqtinterface-dev qml6-module-qtquick
+      qml6-module-qtquick-controls qml6-module-qtquick-layouts
+      qml6-module-qtquick-window qml6-module-qtquick-templates
+      qml6-module-qtqml-workerscript openssl
+  script:
+    - ./bin/build
+    - ./bin/check-translations
+    - ./bin/test
+
+android-logic:
+  stage: test
+  image: eclipse-temurin:21-jdk
+  script:
+    - ./android/run-tests.sh
