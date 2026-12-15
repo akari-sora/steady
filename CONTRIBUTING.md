@@ -24,3 +24,10 @@ Before opening a PR:
    ```
    Decision logic belongs in classes without `android.*` imports so it can be tested this way.
 4. Never commit personal IP addresses, TLS keys (`*.pem`), or Android signing keystores (`*.jks`).
+5. Keep the documents in step with the change:
+   - a user-visible change gets a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md);
+   - a change to the wire format or an endpoint updates [docs/PROTOCOL.md](docs/PROTOCOL.md);
+   - a change to `README.md` that also applies to [README.zh-TW.md](README.zh-TW.md) is made in both;
+   - new UI text is written in Traditional Chinese with its English translation (see *Translations* in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)).
+
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the layout of the repository, the package lists for each platform and the test effects that depend on the machine. Security problems are reported as described in [SECURITY.md](SECURITY.md).
